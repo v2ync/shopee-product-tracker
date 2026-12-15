@@ -8,10 +8,11 @@ Backend cá nhân (Phase 2) theo dõi biến động giá sản phẩm Shopee t�
 - Phase 1 tạm dừng (các tệp thử nghiệm ở `experiments/`, `Phase1Docs/`, `handoff.md` chỉ lưu cục bộ và bị loại khỏi Git).
 - Xem tiến độ chi tiết tại [docs/PROGRESS.md](docs/PROGRESS.md).
 
-## Yêu cầu môi trường
+## Yêu cầu môi trường và phiên bản đã kiểm chứng
 
 - Git
-- Node.js LTS (máy phát triển hiện tại: `v22.12.0`, npm `10.9.0`; sẽ khóa dải tương thích sau khi kiểm chứng cài sạch ở M1–M2)
+- Node.js LTS `>=22.12.0 <23.0.0` (đã kiểm chứng trên `v22.12.0`, npm `10.9.0`)
+- Stack chính đã khóa qua `package-lock.json`: NestJS `11.2.x`, `@nestjs/swagger` `11.4.x`, TypeScript `5.9.x`, Vitest `3.2.x` + `unplugin-swc` `1.5.x`, ESLint `9.39.x`, Prettier `3.10.x`
 - Docker Desktop / Docker Engine + Docker Compose (cần từ M2 để chạy PostgreSQL dev và test)
 
 ## Cấu hình ban đầu
@@ -24,17 +25,30 @@ Copy-Item .env.example .env
 
 Biến môi trường sử dụng giá trị giả lập mặc định (`PROVIDER_MODE=fixture`, bind `127.0.0.1`). Chỉ cần điền `ADDLIVETAG_API_KEY` khi bật `PROVIDER_MODE=live`.
 
-## Kiểm tra đã chạy được (M0)
+## Lệnh kiểm tra và chạy backend (M0–M1)
 
-Kiểm tra quy tắc bỏ qua tệp nhạy cảm và tệp migration:
+Cài sạch từ lockfile gốc và chạy đầy đủ kiểm tra:
 
 ```powershell
-git check-ignore -v -- .env .env.test backups/sample.dump experiments/addlivetag/products.json experiments/shopee-browser/.profile/sample graphify-out/sample
-git check-ignore -q -- .env.example   # kỳ vọng exit 1 (được theo dõi)
-git check-ignore -q -- apps/backend/prisma/migrations/example/migration.sql  # kỳ vọng exit 1 (được theo dõi)
+npm ci
+npm run typecheck
+npm run lint
+npm run format:check
+npm run build
+npm test
 ```
 
-> Các lệnh npm/Docker cho backend và database sẽ được cập nhật ngay khi hoàn thành M1 và M2.
+Chạy backend cục bộ (`127.0.0.1:3000`, chế độ `fixture`):
+
+```powershell
+npm run dev:backend
+# Trong cửa sổ khác:
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/live
+# Swagger UI: http://127.0.0.1:3000/docs
+# OpenAPI JSON: http://127.0.0.1:3000/docs-json
+```
+
+> Các lệnh Docker Compose, Prisma migration và kiểm tra DB sẽ được bổ sung sau khi hoàn thành M2.
 
 ## Tài liệu dự án
 
