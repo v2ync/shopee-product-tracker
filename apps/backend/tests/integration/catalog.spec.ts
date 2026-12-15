@@ -21,6 +21,7 @@ describe('catalog identity and subject resolution', () => {
   });
 
   beforeEach(async () => {
+    await prisma.watchItem.deleteMany();
     await prisma.dailyPrice.deleteMany();
     await prisma.priceSeries.deleteMany();
     await prisma.subject.deleteMany();

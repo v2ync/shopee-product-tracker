@@ -58,6 +58,7 @@ describe('daily price history, chunking, and restart persistence', () => {
 
   beforeEach(async () => {
     mockHistoryHandler.mockReset();
+    await prisma.watchItem.deleteMany();
     await prisma.dailyPrice.deleteMany();
     await prisma.priceSeries.deleteMany();
     await prisma.subject.deleteMany();
