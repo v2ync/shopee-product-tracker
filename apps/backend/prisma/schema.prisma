@@ -13,6 +13,129 @@ enum UserRole {
   USER
 }
 
+enum Platform {
+  SHOPEE
+}
+
+enum ProductAvailability {
+  PENDING
+  AVAILABLE
+  OUT_OF_STOCK
+  UNKNOWN
+  REMOVED
+}
+
+enum SubjectKind {
+  LISTING
+  VARIANT
+}
+
+enum PriceKind {
+  BASE
+  FLASH
+  UNKNOWN
+}
+
+enum PriceQuality {
+  UNVERIFIED
+  VERIFIED
+  SUSPECT
+  REJECTED
+}
+
+enum PriceProvenance {
+  API
+  DB
+  FALLBACK
+  UNKNOWN
+}
+
+enum WatchMatchState {
+  LISTING
+  MATCHED
+  UNRESOLVED
+}
+
+enum WatchLifecycle {
+  TRACKING
+  PAUSED
+  PURCHASED
+  ARCHIVED
+  DELETED
+}
+
+enum TrackingPriority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum ImportPreviewState {
+  OPEN
+  CONFIRMED
+  EXPIRED
+}
+
+enum ImportRowStatus {
+  NEW
+  DUPLICATE
+  INVALID
+  UNRESOLVED
+  CONFLICT
+}
+
+enum JobKind {
+  ADD_ITEM
+  IMPORT_CONFIRM
+  MANUAL_REFRESH
+  SCHEDULED_CHECK
+  HISTORY_SYNC
+}
+
+enum JobState {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum JobItemStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+  UNRESOLVED
+}
+
+enum FetchOperation {
+  PRICE_CHECK
+  HISTORY_SYNC
+}
+
+enum FetchUnitState {
+  QUEUED
+  RUNNING
+  RETRY_WAIT
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum FetchMode {
+  CACHE_OK
+  FORCE_REFRESH
+}
+
+enum CooldownScopeType {
+  PRODUCT
+  COLLECTION
+  ALL
+}
+
 model User {
   id        String   @id @default(uuid()) @db.Uuid
   login     String   @unique
@@ -21,16 +144,458 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  watchItems      WatchItem[]
+  collections     Collection[]
+  tags            Tag[]
+  importPreviews  ImportPreview[]
+  requestReceipts RequestReceipt[]
+  jobs            Job[]
+  cooldowns       Cooldown[]
+
   @@map("users")
 }
 
 model DataSource {
-  id           String   @id @default(uuid()) @db.Uuid
-  code         String   @unique
-  enabled      Boolean  @default(true)
-  capabilities Json     @default("{}")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique
+  enabled      Boolean       @default(true)
+  capabilities Json          @default("{}")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  priceSeries  PriceSeries[]
+  fetchUnits   FetchUnit[]
 
   @@map("data_sources")
+}
+
+model Shop {
+  id         String    @id @default(uuid()) @db.Uuid
+  platform   Platform
+  externalId String    @map("external_id")
+  name       String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  products   Product[]
+
+  @@unique([platform, externalId])
+  @@map("shops")
+}
+
+model Product {
+  id           String              @id @default(uuid()) @db.Uuid
+  platform     Platform
+  externalId   String              @map("external_id")
+  shopId       String?             @map("shop_id") @db.Uuid
+  name         String?
+  canonicalUrl String?             @map("canonical_url")
+  imageUrl     String?             @map("image_url")
+  category     String?
+  rating       Float?
+  soldCount    Int?                @map("sold_count")
+  availability ProductAvailability @default(PENDING)
+  lastSeenAt   DateTime?           @map("last_seen_at") @db.Timestamptz(6)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  shop       Shop?       @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  variants   Variant[]
+  subjects   Subject[]
+  watchItems WatchItem[]
+  fetchUnits FetchUnit[]
+
+  @@unique([platform, externalId])
+  @@map("products")
+}
+
+model Variant {
+  id         String    @id @default(uuid()) @db.Uuid
+  productId  String    @map("product_id") @db.Uuid
+  externalId String    @map("external_id")
+  label      String
+  options    Json      @default("{}")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  subjects Subject[]
+
+  @@unique([productId, externalId])
+  @@unique([productId, id])
+  @@map("variants")
+}
+
+model Subject {
+  id        String      @id @default(uuid()) @db.Uuid
+  productId String      @map("product_id") @db.Uuid
+  kind      SubjectKind
+  variantId String?     @map("variant_id") @db.Uuid
+  scopeKey  String      @map("scope_key")
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product     Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant     Variant?      @relation(fields: [productId, variantId], references: [productId, id], onDelete: Restrict)
+  priceSeries PriceSeries[]
+  watchItems  WatchItem[]
+
+  @@unique([productId, scopeKey])
+  @@unique([productId, id])
+  @@map("subjects")
+}
+
+model PriceSeries {
+  id                 String    @id @default(uuid()) @db.Uuid
+  subjectId          String    @map("subject_id") @db.Uuid
+  sourceId           String    @map("source_id") @db.Uuid
+  priceKind          PriceKind @default(BASE) @map("price_kind")
+  currency           String    @default("VND")
+  latestValidPointId String?   @map("latest_valid_point_id") @db.Uuid
+  lastSuccessAt      DateTime? @map("last_success_at") @db.Timestamptz(6)
+  lastFreshAt        DateTime? @map("last_fresh_at") @db.Timestamptz(6)
+  lastFreshPriceVnd  BigInt?   @map("last_fresh_price_vnd")
+  lastCheckAt        DateTime? @map("last_check_at") @db.Timestamptz(6)
+  lastStatus         String?   @map("last_status")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subject          Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  source           DataSource     @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  latestValidPoint PriceHistory?  @relation("SeriesLatestValidPoint", fields: [latestValidPointId], references: [id], onDelete: SetNull)
+  dailyPrices      DailyPrice[]
+  priceHistory     PriceHistory[] @relation("SeriesHistoryPoints")
+  priceChecks      PriceCheck[]
+
+  @@unique([subjectId, sourceId, priceKind, currency])
+  @@map("price_series")
+}
+
+model DailyPrice {
+  id            String       @id @default(uuid()) @db.Uuid
+  seriesId      String       @map("series_id") @db.Uuid
+  priceDate     DateTime     @map("price_date") @db.Date
+  priceVnd      BigInt       @map("price_vnd")
+  originalVnd   BigInt?      @map("original_vnd")
+  sourceTimeRaw String?      @map("source_time_raw")
+  observedAt    DateTime     @map("observed_at") @db.Timestamptz(6)
+  flags         Json         @default("{}")
+  quality       PriceQuality @default(UNVERIFIED)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  series PriceSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@unique([seriesId, priceDate])
+  @@map("daily_prices")
+}
+
+model PriceHistory {
+  id            String          @id @default(uuid()) @db.Uuid
+  seriesId      String          @map("series_id") @db.Uuid
+  seq           BigInt
+  priceVnd      BigInt          @map("price_vnd")
+  originalVnd   BigInt?         @map("original_vnd")
+  receivedAt    DateTime        @map("received_at") @db.Timestamptz(6)
+  sourceTimeRaw String?         @map("source_time_raw")
+  sourceAt      DateTime?       @map("source_at") @db.Timestamptz(6)
+  provenance    PriceProvenance
+  quality       PriceQuality
+  reason        String?
+  afterGap      Boolean         @default(false) @map("after_gap")
+  sampleKey     String          @unique @map("sample_key")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  series          PriceSeries   @relation("SeriesHistoryPoints", fields: [seriesId], references: [id], onDelete: Cascade)
+  latestForSeries PriceSeries[] @relation("SeriesLatestValidPoint")
+
+  @@unique([seriesId, seq])
+  @@index([seriesId, receivedAt(sort: Desc), seq(sort: Desc)])
+  @@map("price_history")
+}
+
+model FetchUnit {
+  id           String         @id @default(uuid()) @db.Uuid
+  sourceId     String         @map("source_id") @db.Uuid
+  productId    String         @map("product_id") @db.Uuid
+  operation    FetchOperation @default(PRICE_CHECK)
+  activeKey    String         @map("active_key")
+  state        FetchUnitState @default(QUEUED)
+  leaseUntil   DateTime?      @map("lease_until") @db.Timestamptz(6)
+  claimVersion Int            @default(0) @map("claim_version")
+  attempts     Int            @default(0)
+  dueAt        DateTime       @map("due_at") @db.Timestamptz(6)
+  mode         FetchMode      @default(CACHE_OK)
+  lastError    String?        @map("last_error")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  source      DataSource   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  jobItems    JobItem[]
+  priceChecks PriceCheck[]
+
+  @@map("fetch_units")
+}
+
+model PriceCheck {
+  id            String           @id @default(uuid()) @db.Uuid
+  seriesId      String?          @map("series_id") @db.Uuid
+  unitId        String           @map("unit_id") @db.Uuid
+  attemptNo     Int              @map("attempt_no")
+  receivedAt    DateTime         @map("received_at") @db.Timestamptz(6)
+  httpStatus    Int?             @map("http_status")
+  itemStatus    String           @map("item_status")
+  provenance    PriceProvenance?
+  sourceTimeRaw String?          @map("source_time_raw")
+  priceVnd      BigInt?          @map("price_vnd")
+  reason        String?
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz(6)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  series PriceSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  unit   FetchUnit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, attemptNo])
+  @@index([expiresAt, id])
+  @@map("price_checks")
+}
+
+model RawPayload {
+  id            String   @id @default(uuid()) @db.Uuid
+  requestKey    String   @unique @map("request_key")
+  capturedAt    DateTime @map("captured_at") @db.Timestamptz(6)
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(6)
+  sanitizedBody Json     @map("sanitized_body")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([expiresAt, id])
+  @@map("raw_payloads")
+}
+
+model Cooldown {
+  ownerId   String            @map("owner_id") @db.Uuid
+  scopeType CooldownScopeType @map("scope_type")
+  scopeId   String            @map("scope_id")
+  untilAt   DateTime          @map("until_at") @db.Timestamptz(6)
+  lastJobId String?           @map("last_job_id") @db.Uuid
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, scopeType, scopeId])
+  @@map("cooldowns")
+}
+
+model WatchItem {
+  id                 String           @id @default(uuid()) @db.Uuid
+  ownerId            String           @map("owner_id") @db.Uuid
+  productId          String           @map("product_id") @db.Uuid
+  subjectId          String           @map("subject_id") @db.Uuid
+  selectionKey       String           @map("selection_key")
+  requestedVariant   String?          @map("requested_variant")
+  matchState         WatchMatchState  @map("match_state")
+  lifecycle          WatchLifecycle   @default(TRACKING)
+  previousState      WatchLifecycle?  @map("previous_state")
+  deletedAt          DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  trackAfterPurchase Boolean          @default(false) @map("track_after_purchase")
+  priority           TrackingPriority @default(NORMAL)
+  fixedCheckSec      Int?             @map("fixed_check_sec")
+  fixedRefreshSec    Int?             @map("fixed_refresh_sec")
+  targetVnd          BigInt?          @map("target_vnd")
+  note               String?
+  isFavorite         Boolean          @default(false) @map("is_favorite")
+  isPinned           Boolean          @default(false) @map("is_pinned")
+  muted              Boolean          @default(false)
+  notifyEnabled      Boolean          @default(true) @map("notify_enabled")
+  saleOptIn          Boolean          @default(true) @map("sale_opt_in")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  subject     Subject      @relation(fields: [productId, subjectId], references: [productId, id], onDelete: Restrict)
+  memberships Membership[]
+  itemTags    ItemTag[]
+  purchases   Purchase[]
+
+  @@unique([ownerId, productId, selectionKey])
+  @@unique([ownerId, id])
+  @@index([ownerId, lifecycle, updatedAt(sort: Desc)])
+  @@index([subjectId, lifecycle])
+  @@map("watch_items")
+}
+
+model Collection {
+  id             String   @id @default(uuid()) @db.Uuid
+  ownerId        String   @map("owner_id") @db.Uuid
+  name           String
+  normalizedName String   @map("normalized_name")
+  isDefault      Boolean  @default(false) @map("is_default")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([ownerId, normalizedName])
+  @@unique([ownerId, id])
+  @@map("collections")
+}
+
+model Tag {
+  id             String   @id @default(uuid()) @db.Uuid
+  ownerId        String   @map("owner_id") @db.Uuid
+  name           String
+  normalizedName String   @map("normalized_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  itemTags ItemTag[]
+
+  @@unique([ownerId, normalizedName])
+  @@unique([ownerId, id])
+  @@map("tags")
+}
+
+model Membership {
+  ownerId      String   @map("owner_id") @db.Uuid
+  itemId       String   @map("item_id") @db.Uuid
+  collectionId String   @map("collection_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item       WatchItem  @relation(fields: [ownerId, itemId], references: [ownerId, id], onDelete: Cascade)
+  collection Collection @relation(fields: [ownerId, collectionId], references: [ownerId, id], onDelete: Cascade)
+
+  @@id([ownerId, itemId, collectionId])
+  @@index([ownerId, collectionId, itemId])
+  @@map("memberships")
+}
+
+model ItemTag {
+  ownerId   String   @map("owner_id") @db.Uuid
+  itemId    String   @map("item_id") @db.Uuid
+  tagId     String   @map("tag_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  item WatchItem @relation(fields: [ownerId, itemId], references: [ownerId, id], onDelete: Cascade)
+  tag  Tag       @relation(fields: [ownerId, tagId], references: [ownerId, id], onDelete: Cascade)
+
+  @@id([ownerId, itemId, tagId])
+  @@map("item_tags")
+}
+
+model Purchase {
+  id                String   @id @default(uuid()) @db.Uuid
+  ownerId           String   @map("owner_id") @db.Uuid
+  itemId            String   @map("item_id") @db.Uuid
+  paidTotalVnd      BigInt   @map("paid_total_vnd")
+  quantity          Int
+  purchasedOn       DateTime @map("purchased_on") @db.Date
+  note              String?
+  referencePriceVnd BigInt?  @map("reference_price_vnd")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  item WatchItem @relation(fields: [ownerId, itemId], references: [ownerId, id], onDelete: Cascade)
+
+  @@map("purchases")
+}
+
+model ImportPreview {
+  id             String             @id @default(uuid()) @db.Uuid
+  ownerId        String             @map("owner_id") @db.Uuid
+  expiresAt      DateTime           @map("expires_at") @db.Timestamptz(6)
+  state          ImportPreviewState @default(OPEN)
+  fingerprint    String
+  confirmedJobId String?            @map("confirmed_job_id") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  rows  ImportRow[]
+
+  @@unique([ownerId, id])
+  @@index([expiresAt, id])
+  @@map("import_previews")
+}
+
+model ImportRow {
+  id             String          @id @default(uuid()) @db.Uuid
+  previewId      String          @map("preview_id") @db.Uuid
+  rowNumber      Int             @map("row_number")
+  sanitizedInput String?         @map("sanitized_input")
+  externalId     String?         @map("external_id")
+  shopId         String?         @map("shop_id")
+  options        Json            @default("{}")
+  itemId         String?         @map("item_id") @db.Uuid
+  status         ImportRowStatus
+  reason         String?
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  preview ImportPreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
+
+  @@unique([previewId, rowNumber])
+  @@map("import_rows")
+}
+
+model RequestReceipt {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  method      String
+  route       String
+  keyHash     String   @map("key_hash")
+  payloadHash String   @map("payload_hash")
+  resultKind  String   @map("result_kind")
+  resultId    String?  @map("result_id") @db.Uuid
+  statusCode  Int?     @map("status_code")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, method, route, keyHash])
+  @@index([expiresAt, id])
+  @@map("request_receipts")
+}
+
+model Job {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String?   @map("owner_id") @db.Uuid
+  kind        JobKind
+  scopeKey    String    @map("scope_key")
+  requestKey  String    @unique @map("request_key")
+  requestHash String    @map("request_hash")
+  state       JobState  @default(QUEUED)
+  totals      Json      @default("{}")
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(6)
+  reason      String?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User?     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  items JobItem[]
+
+  @@map("jobs")
+}
+
+model JobItem {
+  id             String        @id @default(uuid()) @db.Uuid
+  jobId          String        @map("job_id") @db.Uuid
+  ordinal        Int
+  itemId         String?       @map("item_id") @db.Uuid
+  productId      String?       @map("product_id") @db.Uuid
+  unitId         String?       @map("unit_id") @db.Uuid
+  sanitizedInput String?       @map("sanitized_input")
+  status         JobItemStatus @default(PENDING)
+  reason         String?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job  Job        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  unit FetchUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, ordinal])
+  @@map("job_items")
 }

@@ -1,0 +1,39 @@
+{
+  "status": "success",
+  "products": [
+    {
+      "itemId": "99999999999",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "99999999999",
+        "price": 100000,
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "45703342049",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "45703342049",
+        "price": 250000,
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "1589295236",
+      "status": "success",
+      "dataSource": "db",
+      "productInfo": {
+        "itemId": "1589295236",
+        "price": "169000.00",
+        "lastUpdate": "2026-12-14 15:48:51"
+      }
+    }
+  ],
+  "limits": {
+    "apiRemaining": null,
+    "dbRemaining": 500
+  }
+}

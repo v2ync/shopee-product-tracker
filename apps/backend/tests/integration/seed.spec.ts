@@ -29,9 +29,16 @@ describe('database seed idempotency', () => {
     expect(first.dataSource.code).toBe(ADDLIVETAG_SOURCE_CODE);
     expect(first.dataSource.enabled).toBe(true);
 
+    expect(first.defaultCollection.id).toBe(second.defaultCollection.id);
+    expect(first.defaultCollection.isDefault).toBe(true);
+
     const ownerCount = await prisma.user.count({ where: { login: LOCAL_OWNER_LOGIN } });
     const sourceCount = await prisma.dataSource.count({ where: { code: ADDLIVETAG_SOURCE_CODE } });
+    const defaultCollectionCount = await prisma.collection.count({
+      where: { ownerId: first.owner.id, isDefault: true },
+    });
     expect(ownerCount).toBe(1);
     expect(sourceCount).toBe(1);
+    expect(defaultCollectionCount).toBe(1);
   });
 });

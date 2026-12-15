@@ -17,6 +17,7 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     passWithNoTests: false,
+    fileParallelism: false,
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.spec.ts'],
   },

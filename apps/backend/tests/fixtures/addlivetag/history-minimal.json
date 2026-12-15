@@ -1,0 +1,32 @@
+{
+  "status": "success",
+  "range": {
+    "from": "2026-12-13",
+    "to": "2026-12-14",
+    "days": 2
+  },
+  "items": [
+    {
+      "itemId": "1589295236",
+      "status": "success",
+      "price": {
+        "points": [
+          {
+            "date": "2026-12-14",
+            "price": 169000,
+            "currency": "VND",
+            "recordedTime": "2026-12-14 15:48:51"
+          }
+        ],
+        "stats": {
+          "min": 169000,
+          "max": 169000,
+          "dayCount": 1
+        }
+      }
+    }
+  ],
+  "limits": {
+    "truncated": false
+  }
+}

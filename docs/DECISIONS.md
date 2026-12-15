@@ -1,6 +1,6 @@
 # Sổ quyết định Phase 2
 
-Đối chiếu với [ghi chú đã chốt](phase-2-notes.md) ngày 15/12/2026. Mã mục ổn định dùng khi review. **37 mục đã chọn, một mục tạm chọn là 2.4.3.** Ký tự A–D chỉ có nghĩa trong từng câu hỏi. Các giá trị gợi ý trong tài liệu kỹ thuật không tự trở thành quyết định của người dùng.
+Đối chiếu với [ghi chú đã chốt](phase-2-notes.md) ngày 15/12/2026. Mã mục ổn định dùng khi review. **Toàn bộ 38/38 mục đã chốt (mục 2.4.3 chốt chính thức tại review M6 ngày 15/12/2026).** Ký tự A–D chỉ có nghĩa trong từng câu hỏi. Các giá trị gợi ý trong tài liệu kỹ thuật không tự trở thành quyết định của người dùng.
 
 | Mục | Lựa chọn | Lý do và hệ quả | Mốc chính |
 |---|---|---|---|
@@ -12,7 +12,7 @@
 | 2.3.4 | D · Sao lưu cục bộ trước | Dễ thử phục hồi ngay, bổ sung bản sao cloud mã hóa khi deploy. | M10 |
 | 2.4.1 | D · Ưu tiên và thích nghi | Có thể khóa lịch riêng, tách lần kiểm tra khỏi yêu cầu nguồn lấy mới. | M7 |
 | 2.4.2 | C · Sale Mode theo lịch và thủ công | Chọn toàn bộ, Collection hoặc từng món, tự quay về lịch thường. | M7 |
-| 2.4.3 | **Tạm C · Phân bổ linh hoạt** | Cần ví dụ số và người dùng duyệt cách mượn quota, dự phòng và chống chờ lâu trước M7. | Review M6 |
+| 2.4.3 | C · Phân bổ linh hoạt có vùng đệm cứng (Phương án 2 · chốt 15/12/2026) | Dành 20% quota cửa sổ cho lane thủ công (`MANUAL`), giữ cứng 5 lượt không cho mượn (hoặc tối đa phần chưa dùng nếu `manualBudget < 5`), cho lịch tự động mượn phần dư; thứ tự `MANUAL` → `VERIFY_RETRY` → `AUTO` (`CRITICAL` > `HIGH` > `NORMAL` > `LOW`); chống bỏ đói `LOW` sau 12 giờ quá hạn (nâng tạm ngang `NORMAL` cho 1 lượt); cửa sổ cố định theo `reset_at`/`Retry-After` (mặc định 60 giây), đếm theo số mã sản phẩm và tách loại `api`/`db`/`history`/`resolve`. | M7 |
 | 2.4.4 | B · Cooldown cố định | 60 giây từng sản phẩm, 180 giây từng Watchlist, 300 giây toàn bộ, kể cả Sale Mode. | M6 |
 | 2.4.5 | B · Phục hồi chủ động | Ưu tiên giá hiện tại, bù lịch sử theo ngày, giữ khoảng trống theo giờ. | M8 |
 | 2.5.1 | C · Collections và Tags | Một món thuộc nhiều danh sách, chỉ một nguồn lịch sử. | M5 |
@@ -46,3 +46,12 @@
 ## Cách thay đổi quyết định
 
 Khi phát hiện mâu thuẫn, trích mã mục, mô tả bằng chứng, phương án và ảnh hưởng đến dữ liệu, API, test. Ghi lựa chọn mới cùng ngày và người duyệt sau khi có xác nhận. Cập nhật đặc tả liên quan và ghi chú ở [tiến độ](PROGRESS.md). Không ghi đè lịch sử thảo luận.
+
+## Nhật ký chốt sau thiết kế ban đầu
+
+- **15/12/2026 · Mục 2.4.3 (người dùng duyệt tại review M6):** Chốt **Phương án 2 (phân bổ linh hoạt có vùng đệm cứng)** thay cho trạng thái tạm chọn ban đầu:
+  - Ngân sách thao tác tay (`MANUAL`): **20% quota cửa sổ** (ví dụ 150 lượt → 30 lượt; không giả định quota luôn là 150).
+  - Vùng đệm cứng không cho mượn: **5 lượt** (hoặc tối đa phần chưa dùng nếu `manualBudget < 5`); phần dư còn lại của lane thủ công được lịch tự động mượn (ví dụ 30 đã dùng 5 → giữ cứng 5, mượn tối đa 20).
+  - Thứ tự ưu tiên lane: `MANUAL` → `VERIFY_RETRY` → `AUTO` (`CRITICAL` > `HIGH` > `NORMAL` > `LOW`).
+  - Chống bỏ đói `LOW`: quá hạn chờ đủ **12 giờ** sẽ nâng tạm ngang `NORMAL` cho đúng 1 lượt chạy rồi quay lại `LOW`.
+  - Cách tính cửa sổ: **cửa sổ cố định** theo `reset_at` / `Retry-After` từ provider (mặc định **60 giây UTC** nếu provider không trả mốc reset), tách bộ đếm theo loại `api` / `db` / `history` / `resolve` và đếm theo **số mã sản phẩm** (lô 20 mã ép mới = 20 lượt). Tất cả tham số cho phép cấu hình để tinh chỉnh ở M11.

@@ -4,7 +4,7 @@ Backend cá nhân (Phase 2) theo dõi biến động giá sản phẩm Shopee t�
 
 ## Trạng thái hiện tại
 
-- **15/12/2026** — Đã hoàn thành **Giai đoạn I (M0–M2)** trên nhánh `feat/phase2-foundation`, đang chờ review trước khi merge và sang M3.
+- **15/12/2026** — **Giai đoạn I (M0–M2)** đã duyệt, merge vào `main` (`v0.1.0`). **Giai đoạn II (M3–M6)** đã hoàn thành cục bộ trên nhánh `feat/phase2-core` (14/14 file test, 43/43 tests passed) và đang chờ review + chốt quyết định **2.4.3** trước khi merge và sang M7.
 - Phase 1 tạm dừng (các tệp thử nghiệm ở `experiments/`, `Phase1Docs/`, `handoff.md` chỉ lưu cục bộ và bị loại khỏi Git).
 - Xem tiến độ chi tiết tại [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -69,6 +69,16 @@ Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/ready
 - Swagger UI: `http://127.0.0.1:3000/docs`
 - OpenAPI JSON: `http://127.0.0.1:3000/docs-json`
 
+### API hiện có (tới M6)
+
+- Health: `GET /api/v1/health/live`, `GET /api/v1/health/ready`
+- Products & History: `GET /api/v1/products`, `GET /api/v1/products/:id`, `GET /api/v1/products/:id/history` (`resolution=daily|observed`, `from/to` hoặc `days<=730`)
+- Watchlist cá nhân: `POST/GET /api/v1/watch-items` (hỗ trợ `view=PRICE_DROP`, `view=TARGET_REACHED`), `PATCH /api/v1/watch-items/bulk`, `GET/PATCH/DELETE /api/v1/watch-items/:id`, `POST /api/v1/watch-items/:id/restore`, `POST /api/v1/watch-items/:id/purchases`
+- Collections & Tags: `GET/POST/PATCH/DELETE /api/v1/collections` & `/api/v1/tags`, `PUT/DELETE /api/v1/collections/:id/items/:itemId`
+- Nhập lô, Làm mới & Công việc: `POST /api/v1/imports/preview`, `POST /api/v1/imports/:id/confirm`, `POST /api/v1/refreshes` (`60/180/300`s cooldown + `Idempotency-Key`), `GET /api/v1/jobs/:id`
+
+*(Cảnh báo tự động, SSE, nhóm so sánh và scheduler pg-boss sẽ triển khai ở Giai đoạn III: M7–M9.)*
+
 ## Tài liệu dự án
 
 - [Hướng dẫn agent](AGENTS.md)
@@ -79,5 +89,5 @@ Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/ready
 - [Giới hạn dữ liệu đã biết](docs/KNOWN_ISSUES.md) *(lưu ý: liên kết tới `handoff.md` và `experiments/` chỉ tồn tại cục bộ tại máy gốc)*
 - [Kiến trúc](docs/architecture/ARCHITECTURE.md) · [Cơ sở dữ liệu](docs/architecture/DATABASE.md) · [API & SSE](docs/architecture/API_DESIGN.md)
 - [Lộ trình M0–M11](docs/roadmaps/PHASE_2_ROADMAP.md) · [Kế hoạch kiểm thử](docs/testing/ACCEPTANCE.md)
-- [Kế hoạch Giai đoạn I (M0–M2)](docs/plans/01-foundation.md)
-- Handoff đã tạo: [M0](docs/handoffs/M0-handoff.md) · [M1](docs/handoffs/M1-handoff.md) · [M2](docs/handoffs/M2-handoff.md)
+- Kế hoạch triển khai: [Giai đoạn I (M0–M2)](docs/plans/01-foundation.md) · [Giai đoạn II (M3–M6)](docs/plans/02-core.md) · [Giai đoạn III (M7–M9)](docs/plans/03-automation.md) · [Giai đoạn IV (M10–M11)](docs/plans/04-operations.md)
+- Handoff đã tạo: [M0](docs/handoffs/M0-handoff.md) · [M1](docs/handoffs/M1-handoff.md) · [M2](docs/handoffs/M2-handoff.md) · [M3](docs/handoffs/M3-handoff.md) · [M4](docs/handoffs/M4-handoff.md) · [M5](docs/handoffs/M5-handoff.md) · [M6](docs/handoffs/M6-handoff.md)

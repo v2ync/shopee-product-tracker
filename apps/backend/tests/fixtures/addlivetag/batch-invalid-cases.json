@@ -1,0 +1,59 @@
+{
+  "status": "success",
+  "products": [
+    {
+      "itemId": "1001",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "9999",
+        "shopId": "123",
+        "price": 120000,
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "1002",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "1002",
+        "shopId": "456",
+        "price": 120000,
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "1003",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "1003",
+        "price": 169000.5,
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "1004",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "1004",
+        "price": "500k",
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    },
+    {
+      "itemId": "1005",
+      "status": "success",
+      "dataSource": "api",
+      "productInfo": {
+        "itemId": "1005",
+        "price": 120000,
+        "currency": "USD",
+        "lastUpdate": "2026-12-14 16:00:00"
+      }
+    }
+  ],
+  "limits": {}
+}
