@@ -1,6 +1,6 @@
 # Tiến độ thực tế
 
-**15/12/2026 · Giai đoạn hiện tại là duyệt thiết kế Phase 2. Chưa bắt đầu M0.**
+**15/12/2026 · Đang triển khai Giai đoạn I (M0–M2) trên nhánh `feat/phase2-foundation`. M0 đã hoàn thành cục bộ (`fb4ec31`), chuyển sang M1.**
 
 - Phase 1 tạm dừng theo lựa chọn của người dùng. Bằng chứng và giới hạn ở [KNOWN_ISSUES](KNOWN_ISSUES.md). Không đợi đủ 72 giờ để viết backend.
 - Có [bộ tài liệu bàn giao](handoffs/PHASE_2_HANDOFF.md). Hiện chưa có backend TypeScript, package gốc hoặc database Phase 2. Lúc kiểm tra lại ngày 15/12, Git đã có `main` theo dõi `origin/main` tại mốc cục bộ `17d7d43`. Chưa đối chiếu với máy chủ. Kiểm tra lại bằng `git status -sb` và `git log -1 --oneline` khi nhận việc. Không khởi tạo lại Git. M0 còn phần rà soát tệp, cấu hình và hướng dẫn.
@@ -8,7 +8,7 @@
 
 | Giai đoạn | Trạng thái từng milestone | Bàn giao | Duyệt merge / push |
 |---|---|---|---|
-| I | M0, M1, M2 chưa bắt đầu | Chưa có | Chưa / chưa |
+| I | M0 hoàn thành (`fb4ec31`, chờ duyệt cuối Giai đoạn I); M1 đang làm; M2 chưa bắt đầu | [M0](handoffs/M0-handoff.md) | Chưa / chưa |
 | II | M3, M4, M5, M6 chưa bắt đầu | Chưa có | Chưa / chưa |
 | III | M7, M8, M9 chưa bắt đầu | Chưa có | Chưa / chưa |
 | IV | M10, M11 chưa bắt đầu | Chưa có | Chưa / chưa |
