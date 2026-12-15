@@ -1,6 +1,6 @@
 # Shopee Product Tracker · Hồ sơ dự án
 
-**15/12/2026 · Phase 2 đang ở bước thiết kế.** Dự án phục vụ một người mua tại Việt Nam. Mục tiêu là biết giá bán một món đã thay đổi ra sao sau khi dán link một lần, ngay cả khi đã đóng Shopee. Giá đối chiếu là giá trước voucher cá nhân, xu và phí vận chuyển.
+**15/12/2026 · Phase 2 đã hoàn thành Giai đoạn I (M0–M2 trên `main`, tag `v0.1.0`) và Giai đoạn II (M3–M6 trên nhánh `feat/phase2-core`, chờ review & chốt 2.4.3).** Dự án phục vụ một người mua tại Việt Nam. Mục tiêu là biết giá bán một món đã thay đổi ra sao sau khi dán link một lần, ngay cả khi đã đóng Shopee. Giá đối chiếu là giá trước voucher cá nhân, xu và phí vận chuyển.
 
 **Bắt đầu từ [hướng dẫn bàn giao cho Sol](handoffs/PHASE_2_HANDOFF.md)** nếu bạn tiếp quản công việc. Để duyệt phạm vi, đọc [đặc tả](PHASE_2_SPEC.md) và [bốn mốc nghiệm thu](roadmaps/PHASE_2_ROADMAP.md).
 
