@@ -4,7 +4,7 @@ Backend cá nhân (Phase 2) theo dõi biến động giá sản phẩm Shopee t�
 
 ## Trạng thái hiện tại
 
-- **15/12/2026** — Đang triển khai **Giai đoạn I (M0–M2)** trên nhánh `feat/phase2-foundation`.
+- **15/12/2026** — Đã hoàn thành **Giai đoạn I (M0–M2)** trên nhánh `feat/phase2-foundation`, đang chờ review trước khi merge và sang M3.
 - Phase 1 tạm dừng (các tệp thử nghiệm ở `experiments/`, `Phase1Docs/`, `handoff.md` chỉ lưu cục bộ và bị loại khỏi Git).
 - Xem tiến độ chi tiết tại [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -12,43 +12,62 @@ Backend cá nhân (Phase 2) theo dõi biến động giá sản phẩm Shopee t�
 
 - Git
 - Node.js LTS `>=22.12.0 <23.0.0` (đã kiểm chứng trên `v22.12.0`, npm `10.9.0`)
-- Stack chính đã khóa qua `package-lock.json`: NestJS `11.2.x`, `@nestjs/swagger` `11.4.x`, TypeScript `5.9.x`, Vitest `3.2.x` + `unplugin-swc` `1.5.x`, ESLint `9.39.x`, Prettier `3.10.x`
-- Docker Desktop / Docker Engine + Docker Compose (cần từ M2 để chạy PostgreSQL dev và test)
+- Docker Desktop / Docker Engine + Docker Compose `v5.7.0` (PostgreSQL `postgres:16-alpine`)
+- Stack chính đã khóa qua `package-lock.json`: NestJS `11.2.12`, `@nestjs/swagger` `11.4.8`, Prisma `6.19.0`, `pg` `8.16.x`, TypeScript `5.9.3`, Vitest `3.2.7` + `unplugin-swc` `1.5.7`, ESLint `9.39.5`, Prettier `3.10.3`
 
 ## Cấu hình ban đầu
 
-Tạo tệp môi trường từ mẫu (không chỉnh sửa hoặc đưa `.env` thật lên Git):
+1. **Tạo hoặc bổ sung `.env`** (giữ nguyên tệp cá nhân đang có, không đưa `.env` lên Git):
+   - Nếu máy mới chưa có `.env`: `Copy-Item .env.example .env`
+   - Nếu đã có `.env` từ Phase 1, bổ sung dòng `DATABASE_URL` từ [.env.example](.env.example):
+     ```env
+     DATABASE_URL=postgresql://shopee_dev:dev_local_password_change_me@127.0.0.1:5434/shopee_dev?schema=public
+     ```
+     *(Mặc định cổng `5434` cho DB dev để tránh xung đột với PostgreSQL cài sẵn trên cổng `5432` của Windows; có thể đổi bằng `POSTGRES_DEV_PORT` nếu cần.)*
+2. **Tạo `.env.test`** cho DB kiểm thử tách biệt (bị Git bỏ qua):
+   ```env
+   NODE_ENV=test
+   HOST=127.0.0.1
+   PORT=3000
+   PROVIDER_MODE=fixture
+   TEST_DATABASE_URL=postgresql://shopee_test:test_local_password_change_me@127.0.0.1:5433/shopee_test?schema=public
+   ```
+3. Mặc định `PROVIDER_MODE=fixture` chạy ngoại tuyến, không cần `ADDLIVETAG_API_KEY`. Chỉ điền khóa khi bật `PROVIDER_MODE=live`.
+
+## Chạy từ đầu và kiểm tra (M0–M2)
+
+Mở **Docker Desktop** trước khi chạy các lệnh database:
 
 ```powershell
-Copy-Item .env.example .env
-```
-
-Biến môi trường sử dụng giá trị giả lập mặc định (`PROVIDER_MODE=fixture`, bind `127.0.0.1`). Chỉ cần điền `ADDLIVETAG_API_KEY` khi bật `PROVIDER_MODE=live`.
-
-## Lệnh kiểm tra và chạy backend (M0–M1)
-
-Cài sạch từ lockfile gốc và chạy đầy đủ kiểm tra:
-
-```powershell
+# 1. Cài sạch dependency và sinh Prisma Client
 npm ci
-npm run typecheck
-npm run lint
-npm run format:check
-npm run build
-npm test
+
+# 2. Dựng 2 container PostgreSQL độc lập (db:5434 và db-test:5433)
+npm run db:up
+docker compose ps
+
+# 3. Chuẩn bị DB test (xác minh đúng đích shopee_test trước khi migrate) và chạy toàn bộ kiểm tra
+npm run db:test:prepare
+npm run verify
+
+# 4. Áp migration và seed DB dev (chạy seed 2 lần để xác nhận idempotent)
+npm run db:migrate
+npm run db:seed
+npm run db:seed
+
+# 5. Chạy backend cục bộ (127.0.0.1:3000, chế độ fixture)
+npm run dev:backend
 ```
 
-Chạy backend cục bộ (`127.0.0.1:3000`, chế độ `fixture`):
+Trong cửa sổ PowerShell khác:
 
 ```powershell
-npm run dev:backend
-# Trong cửa sổ khác:
 Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/live
-# Swagger UI: http://127.0.0.1:3000/docs
-# OpenAPI JSON: http://127.0.0.1:3000/docs-json
+Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/ready
 ```
 
-> Các lệnh Docker Compose, Prisma migration và kiểm tra DB sẽ được bổ sung sau khi hoàn thành M2.
+- Swagger UI: `http://127.0.0.1:3000/docs`
+- OpenAPI JSON: `http://127.0.0.1:3000/docs-json`
 
 ## Tài liệu dự án
 
@@ -61,3 +80,4 @@ Invoke-RestMethod http://127.0.0.1:3000/api/v1/health/live
 - [Kiến trúc](docs/architecture/ARCHITECTURE.md) · [Cơ sở dữ liệu](docs/architecture/DATABASE.md) · [API & SSE](docs/architecture/API_DESIGN.md)
 - [Lộ trình M0–M11](docs/roadmaps/PHASE_2_ROADMAP.md) · [Kế hoạch kiểm thử](docs/testing/ACCEPTANCE.md)
 - [Kế hoạch Giai đoạn I (M0–M2)](docs/plans/01-foundation.md)
+- Handoff đã tạo: [M0](docs/handoffs/M0-handoff.md) · [M1](docs/handoffs/M1-handoff.md) · [M2](docs/handoffs/M2-handoff.md)

@@ -9,7 +9,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['apps/backend/src/**/*.ts', 'apps/backend/tests/**/*.ts'],
+    files: [
+      'apps/backend/src/**/*.ts',
+      'apps/backend/tests/**/*.ts',
+      'apps/backend/prisma/**/*.ts',
+    ],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
