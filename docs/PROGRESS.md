@@ -8,13 +8,13 @@
   - **M3 (`da4333a`):** Parser URL/ID lớn Shopee, HTTP client & mapper AddLiveTag, `FixturePriceProvider`, DI token `PRICE_PROVIDER`.
   - **M4 (`cc44034`):** Catalog (`shops`, `products`, `variants`, `subjects`, `price_series`, `daily_prices`), đồng thời an toàn, guard SKU/listing, lịch sử theo ngày chia lô 20 + tách đôi khi truncated.
   - **M5 (`1e00270`):** `watch_items`, `collections` (seed mặc định), `tags`, `memberships`, `item_tags`, `purchases`, `import_previews`/`import_rows`, `request_receipts`, `jobs`/`job_items`, cách ly chéo owner, vòng đời 30 ngày thùng rác & nhập lô idempotent.
-  - **M6 (`8382b6d`):** `quality.ts` (`assess`), `price_history`, `price_checks`, `raw_payloads`, `fetch_units`, `cooldowns`, `ObservationsService`, `BatchRunner`, `RefreshService` (`60/180/300`s, `Idempotency-Key`), `resolution=observed` với trung bình theo thời lượng, và 2 bộ lọc động `PRICE_DROP`/`TARGET_REACHED`.
+  - **M6 (`7fe7ded`, nối tiếp `8382b6d`):** `quality.ts` (`assess`), `price_history`, `price_checks`, `raw_payloads`, `fetch_units` (reserve nguyên tử `ON CONFLICT DO NOTHING`), `cooldowns`, `ObservationsService`, `BatchRunner`, `RefreshService` (`60/180/300`s, `Idempotency-Key`), `resolution=observed` với trung bình theo thời lượng, và 2 bộ lọc động `PRICE_DROP`/`TARGET_REACHED`.
 - **Chưa triển khai (thuộc Giai đoạn III–IV):** lịch tự động pg-boss, phân bổ quota 2.4.3, Sale Mode (M7), retry/circuit/gap backfill/price reviews (M8), nhóm so sánh/cảnh báo/SSE (M9), backup/restore & monitoring quản trị (M10–M11).
 
 | Giai đoạn | Trạng thái từng milestone | Bàn giao | Duyệt merge / push |
 |---|---|---|---|
 | I | M0 (`fb4ec31`), M1 (`d43779d`), M2 (`b7878a2`) đã duyệt | [M0](handoffs/M0-handoff.md) · [M1](handoffs/M1-handoff.md) · [M2](handoffs/M2-handoff.md) | Đã duyệt & merge (`b90013b` / `3da6f36`) · đã push `main` + tag `v0.1.0` |
-| II | M3 (`da4333a`), M4 (`cc44034`), M5 (`1e00270`), M6 (`8382b6d`) chờ duyệt trên `feat/phase2-core` | [M3](handoffs/M3-handoff.md) · [M4](handoffs/M4-handoff.md) · [M5](handoffs/M5-handoff.md) · [M6](handoffs/M6-handoff.md) | Chờ duyệt review & chốt 2.4.3 / chưa push |
+| II | M3 (`da4333a`), M4 (`cc44034`), M5 (`1e00270`), M6 (`7fe7ded`) chờ duyệt trên `feat/phase2-core` | [M3](handoffs/M3-handoff.md) · [M4](handoffs/M4-handoff.md) · [M5](handoffs/M5-handoff.md) · [M6](handoffs/M6-handoff.md) | Chờ duyệt review & chốt 2.4.3 / chưa push |
 | III | M7, M8, M9 chưa bắt đầu (chặn bởi review M6 & 2.4.3) | Chưa có | Chưa / chưa |
 | IV | M10, M11 chưa bắt đầu | Chưa có | Chưa / chưa |
 

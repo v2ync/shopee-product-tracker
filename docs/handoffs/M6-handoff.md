@@ -2,7 +2,7 @@
 
 - Ngày và người thực hiện — 15/12/2026, Antigravity
 - Trạng thái — chờ duyệt (điểm dừng review cuối Giai đoạn II trước khi chốt 2.4.3 và sang M7)
-- Nhánh, commit mã nguồn đã kiểm thử, base — nhánh `feat/phase2-core`, commit `8382b6d`, base `main` (`3da6f36`, tag `v0.1.0`)
+- Nhánh, commit mã nguồn đã kiểm thử, base — nhánh `feat/phase2-core`, commit `7fe7ded` (bổ sung giữ khóa nguyên tử `ON CONFLICT DO NOTHING` cho `fetch_units` trên `8382b6d`), base `main` (`3da6f36`, tag `v0.1.0`)
 - Phạm vi và tiêu chí — M6 ([kế hoạch II](../plans/02-core.md)); F06 (hoàn thiện phần observed), F07, F10 (phần chất lượng/cách ly điểm SUSPECT); quyết định 2.3.3, 2.4.4, 2.6.2 (nền tảng), 2.8.4, 2.8.6, 2.9.5, 2.9.6. **Không** triển khai chính sách mượn quota 2.4.3, scheduler pg-boss (M7) hay cảnh báo/SSE (M9).
 - Kết quả người dùng có thể thử — Chạy `npm run db:up`, `npm run db:test:prepare`, `npm run verify`. Để tự demo trên Swagger (`http://127.0.0.1:3000/docs`, `PROVIDER_MODE=fixture`): áp `npm run db:migrate` và `npm run db:seed` lên DB dev (`127.0.0.1:5434/shopee_dev`), chạy `npm run dev:backend`, sau đó thử lần lượt:
   1. **Fixture A:** `POST /api/v1/collections` tạo 2 danh sách, `POST /api/v1/watch-items` thêm `https://shopee.vn/product/88201679/45703342049` (hoặc link rút gọn `https://s.shopee.vn/fixture-a`) gắn vào cả 2 danh sách; thêm thêm 1 bản chọn phân loại `"Đen XL"` để xem `matchState=UNRESOLVED` không nhận giá chung.
@@ -44,7 +44,7 @@
 - Hành động kế tiếp cụ thể — Dừng tại đây chờ người dùng review toàn bộ **Giai đoạn II (M3–M6)** trên nhánh `feat/phase2-core`, chốt **quyết định 2.4.3** vào [docs/DECISIONS.md](../DECISIONS.md), sau đó mới duyệt merge vào `main` và chuyển sang **Giai đoạn III (M7–M9)** theo [docs/plans/03-automation.md](../plans/03-automation.md) trên nhánh `feat/phase2-automation` (bắt đầu bằng `tests/unit/schedule.spec.ts`).
 - Đã cập nhật PROGRESS và tài liệu liên quan — [docs/PROGRESS.md](../PROGRESS.md), [README.md](../../README.md), [CHANGELOG.md](../../CHANGELOG.md), [docs/PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md).
 - Nếu kết thúc giai đoạn — **Kết thúc Giai đoạn II (M3–M6).** Đề nghị người dùng:
-  1. Review nhánh `feat/phase2-core` (4 commit tính năng `da4333a`, `cc44034`, `1e00270`, `8382b6d` cùng các handoff M3–M6) và chạy thử `npm run db:test:prepare`, `npm run verify` + demo Swagger.
+  1. Review nhánh `feat/phase2-core` (các commit tính năng `da4333a`, `cc44034`, `1e00270`, `8382b6d`, `7fe7ded` cùng các handoff M3–M6) và chạy thử `npm run db:test:prepare`, `npm run verify` + demo Swagger.
   2. Chốt quyết định **2.4.3** để ghi vào `docs/DECISIONS.md`.
   3. Xác nhận duyệt merge `feat/phase2-core` vào `main`. Sau khi merge và chạy lại `npm run verify` trên `main`, đề xuất push `main` lên repo GitHub private và gắn tag mốc ổn định tiếp theo (`v0.2.0`) — chỉ thực hiện push/tag khi người dùng yêu cầu riêng.
 - Quyền và kết quả thực — Chưa duyệt merge; chưa yêu cầu push; mọi commit Giai đoạn II hiện chỉ nằm cục bộ trên nhánh `feat/phase2-core`.
