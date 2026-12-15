@@ -9,7 +9,7 @@
 | Giai đoạn | Trạng thái từng milestone | Bàn giao | Duyệt merge / push |
 |---|---|---|---|
 | I | M0 (`fb4ec31`), M1 (`d43779d`), M2 (`b7878a2`) đã duyệt | [M0](handoffs/M0-handoff.md) · [M1](handoffs/M1-handoff.md) · [M2](handoffs/M2-handoff.md) | Đã duyệt & merge (`b90013b` / `3da6f36`) · đã push `main` + tag `v0.1.0` |
-| II | M3 (`da4333a`), M4 (`cc44034`) hoàn thành cục bộ; M5 đang làm; M6 chưa bắt đầu | [M3](handoffs/M3-handoff.md) · [M4](handoffs/M4-handoff.md) | Chưa / chưa |
+| II | M3 (`da4333a`), M4 (`cc44034`), M5 (`1e00270`) hoàn thành cục bộ; M6 đang làm | [M3](handoffs/M3-handoff.md) · [M4](handoffs/M4-handoff.md) · [M5](handoffs/M5-handoff.md) | Chưa / chưa |
 | III | M7, M8, M9 chưa bắt đầu | Chưa có | Chưa / chưa |
 | IV | M10, M11 chưa bắt đầu | Chưa có | Chưa / chưa |
 
