@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_DEV_PORT:-5434}:5432"
+    environment:
+      POSTGRES_DB: shopee_dev
+      POSTGRES_USER: shopee_dev
+      POSTGRES_PASSWORD: ${POSTGRES_DEV_PASSWORD:-dev_local_password_change_me}
+    volumes:
+      - shopee_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopee_dev -d shopee_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db-test:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: shopee_test
+      POSTGRES_USER: shopee_test
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-test_local_password_change_me}
+    volumes:
+      - shopee_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shopee_test -d shopee_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  shopee_dev_data:
+  shopee_test_data:

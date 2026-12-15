@@ -1,0 +1,37 @@
+{
+  "name": "shopee-product-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/backend"
+  ],
+  "engines": {
+    "node": ">=22.12.0 <23.0.0",
+    "npm": ">=10.9.0"
+  },
+  "scripts": {
+    "dev:backend": "node scripts/dev-backend.mjs",
+    "build": "npm --workspace @shopee-tracker/backend run build",
+    "typecheck": "npm --workspace @shopee-tracker/backend run typecheck",
+    "lint": "eslint --no-error-on-unmatched-pattern \"apps/backend/{src,tests,prisma}/**/*.ts\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --no-error-on-unmatched-pattern --check \"apps/backend/{src,tests,prisma}/**/*.ts\" \"apps/backend/*.ts\" \"scripts/**/*.mjs\" \"eslint.config.mjs\"",
+    "test:unit": "vitest run --config apps/backend/vitest.config.ts apps/backend/tests/unit",
+    "test:integration": "node scripts/run-db-tests.mjs integration",
+    "test:e2e": "node scripts/run-db-tests.mjs e2e",
+    "test": "node scripts/verify.mjs --tests-only",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "node scripts/run-dev-db.mjs migrate",
+    "db:seed": "node scripts/run-dev-db.mjs seed",
+    "db:test:prepare": "node scripts/prepare-test-db.mjs",
+    "db:generate": "prisma generate --schema apps/backend/prisma/schema.prisma",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.46.0"
+  }
+}

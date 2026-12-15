@@ -1,6 +1,30 @@
+# Environment secrets (keep .env.example tracked)
 .env
 .env.*
 !.env.example
+
+# Phase 1 artifacts & local-only workspaces
 /experiments/
+/Phase1Docs/
 /graphify-out/
 /handoff.md
+.profile/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Backups, dumps, logs & caches
+backups/
+*.dump
+*.dump.gz
+*.bak
+logs/
+*.log
+npm-debug.log*
+.cache/
+.vitest/
+.DS_Store
+Thumbs.db
