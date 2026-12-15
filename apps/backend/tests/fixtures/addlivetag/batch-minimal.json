@@ -1,0 +1,34 @@
+{
+  "status": "success",
+  "products": [
+    {
+      "itemId": 1589295236,
+      "status": "success",
+      "dataSource": "db",
+      "productInfo": {
+        "itemId": "1589295236",
+        "shopId": "38003654",
+        "shopName": "Official Demo Shop",
+        "productName": "Demo Mechanical Keyboard",
+        "imageUrl": "https://cf.shopee.vn/file/demo-img-1",
+        "productLink": "https://shopee.vn/product/38003654/1589295236",
+        "affiliateLink": "https://shope.ee/secret-aff-ignore",
+        "affiliateId": "aff-999",
+        "price": 169000,
+        "rating": 4.9,
+        "sales": 1200,
+        "inStock": true,
+        "lastUpdate": "2026-12-14 15:48:51"
+      }
+    },
+    {
+      "itemId": "45703342049",
+      "status": "stale",
+      "reason": "api_fetch_failed"
+    }
+  ],
+  "limits": {
+    "apiRemaining": 148,
+    "sourceRateLimited": false
+  }
+}
