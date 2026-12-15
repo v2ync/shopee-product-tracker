@@ -8,7 +8,11 @@ import {
   type PriceProvider,
 } from '../../providers/price-provider';
 import { CatalogService } from '../products/catalog.service';
-import { computeDailyStatistics, inclusiveCalendarDays } from './statistics';
+import {
+  computeDailyStatistics,
+  computeObservedStatistics,
+  inclusiveCalendarDays,
+} from './statistics';
 
 const HISTORY_CHUNK_SIZE = 20;
 const MAX_HISTORY_DAYS = 730;
@@ -266,6 +270,58 @@ export class DailyHistoryService {
       : null;
 
     if (resolution === 'observed') {
+      const windowStart = new Date(`${fromDate}T00:00:00.000Z`);
+      const windowEnd = new Date(`${toDate}T23:59:59.999Z`);
+      const expectedMs = Math.max(0, windowEnd.getTime() - windowStart.getTime() + 1);
+
+      if (!series) {
+        return {
+          productId: product.id,
+          subjectId: subject.id,
+          subjectKind: subject.kind,
+          resolution: 'observed' as const,
+          source: sourceCode,
+          priceKind,
+          currency: 'VND',
+          range: { from: fromDate, to: toDate, days },
+          points: [],
+          gaps: [],
+          coverage: { coveredMs: 0, expectedMs, ratio: 0 },
+          stats: null,
+          truncated: false,
+        };
+      }
+
+      const [inWindow, carryIn] = await Promise.all([
+        this.prisma.priceHistory.findMany({
+          where: {
+            seriesId: series.id,
+            receivedAt: { gte: windowStart, lte: windowEnd },
+            quality: { notIn: [PriceQuality.SUSPECT, PriceQuality.REJECTED] },
+          },
+          orderBy: [{ receivedAt: 'asc' }, { seq: 'asc' }],
+        }),
+        this.prisma.priceHistory.findFirst({
+          where: {
+            seriesId: series.id,
+            receivedAt: { lt: windowStart },
+            quality: { notIn: [PriceQuality.SUSPECT, PriceQuality.REJECTED] },
+          },
+          orderBy: [{ receivedAt: 'desc' }, { seq: 'desc' }],
+        }),
+      ]);
+
+      const observedCalc = computeObservedStatistics({
+        points: inWindow.map((p) => ({ receivedAt: p.receivedAt, priceVnd: p.priceVnd })),
+        carryInPoint: carryIn
+          ? { receivedAt: carryIn.receivedAt, priceVnd: carryIn.priceVnd }
+          : null,
+        gaps: [],
+        windowStart,
+        windowEnd: new Date(windowEnd.getTime() + 1),
+        lastValidCheckAt: series.lastSuccessAt ?? series.lastCheckAt,
+      });
+
       return {
         productId: product.id,
         subjectId: subject.id,
@@ -275,10 +331,21 @@ export class DailyHistoryService {
         priceKind,
         currency: 'VND',
         range: { from: fromDate, to: toDate, days },
-        points: [],
+        points: inWindow.map((p) => ({
+          id: p.id,
+          seq: p.seq.toString(),
+          priceVnd: p.priceVnd.toString(),
+          originalVnd: p.originalVnd ? p.originalVnd.toString() : null,
+          receivedAt: p.receivedAt.toISOString(),
+          sourceTimeRaw: p.sourceTimeRaw,
+          sourceAt: p.sourceAt ? p.sourceAt.toISOString() : null,
+          provenance: p.provenance,
+          quality: p.quality,
+          afterGap: p.afterGap,
+        })),
         gaps: [],
-        coverage: { coveredMs: 0, expectedMs: days * 86_400_000, ratio: 0 },
-        stats: null,
+        coverage: observedCalc.coverage,
+        stats: observedCalc.stats,
         truncated: false,
       };
     }

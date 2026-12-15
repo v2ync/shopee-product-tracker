@@ -1,12 +1,15 @@
 import {
   BadRequestException,
   ConflictException,
+  forwardRef,
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  FetchMode,
   ImportPreviewState,
   ImportRowStatus,
   JobItemStatus,
@@ -30,6 +33,7 @@ import { parsePositiveVnd } from '../../providers/addlivetag/mapper';
 import { PRICE_PROVIDER, type PriceProvider, ProviderError } from '../../providers/price-provider';
 import { DailyHistoryService } from '../pricing/daily-history.service';
 import { CatalogService } from '../products/catalog.service';
+import { BatchRunner } from '../tracking/batch-runner';
 import type { Actor } from '../users/actor.interface';
 import { CollectionsService } from './collections.service';
 import { TagsService } from './tags.service';
@@ -268,6 +272,7 @@ export class ImportService {
     private readonly dailyHistoryService: DailyHistoryService,
     @Inject(PRICE_PROVIDER) private readonly provider: PriceProvider,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Optional() @Inject(forwardRef(() => BatchRunner)) private readonly batchRunner?: BatchRunner,
   ) {}
 
   async preview(actor: Actor, input: PreviewImportInput) {
@@ -784,10 +789,6 @@ export class ImportService {
 
     // Execute per-row transactions safely for the newly created job.
     const uniqueExternalIdsForHistory = new Set<string>();
-    let succeededCount = 0;
-    let pendingCount = 0;
-    let failedCount = 0;
-    let skippedCount = 0;
 
     const jobItems = await this.prisma.jobItem.findMany({
       where: { jobId: claimedJob.id },
@@ -799,7 +800,6 @@ export class ImportService {
       const jobItem = jobItems[i]!;
 
       if (row.status === ImportRowStatus.INVALID) {
-        failedCount += 1;
         await this.prisma.jobItem.update({
           where: { id: jobItem.id },
           data: { status: JobItemStatus.FAILED, reason: row.reason ?? 'invalid_input' },
@@ -808,7 +808,6 @@ export class ImportService {
       }
 
       if (row.status === ImportRowStatus.UNRESOLVED || !row.externalId) {
-        failedCount += 1;
         await this.prisma.jobItem.update({
           where: { id: jobItem.id },
           data: { status: JobItemStatus.UNRESOLVED, reason: row.reason ?? 'UNRESOLVED_SHORT_URL' },
@@ -830,7 +829,6 @@ export class ImportService {
           requestedVariant: effectiveVariant,
         });
         if (!resolved.resolved) {
-          failedCount += 1;
           await this.prisma.jobItem.update({
             where: { id: jobItem.id },
             data: { status: JobItemStatus.FAILED, reason: resolved.reason },
@@ -918,7 +916,6 @@ export class ImportService {
         uniqueExternalIdsForHistory.add(row.externalId);
 
         if (upsertResult.status === 'skipped') {
-          skippedCount += 1;
           await this.prisma.jobItem.update({
             where: { id: jobItem.id },
             data: {
@@ -934,11 +931,6 @@ export class ImportService {
             where: { subjectId: resolved.subject.id },
           });
           const hasCurrentPrice = Boolean(series?.lastFreshPriceVnd);
-          if (hasCurrentPrice) {
-            succeededCount += 1;
-          } else {
-            pendingCount += 1;
-          }
           await this.prisma.jobItem.update({
             where: { id: jobItem.id },
             data: {
@@ -951,7 +943,6 @@ export class ImportService {
           });
         }
       } catch (error) {
-        failedCount += 1;
         await this.prisma.jobItem.update({
           where: { id: jobItem.id },
           data: {
@@ -959,6 +950,43 @@ export class ImportService {
             reason: error instanceof Error ? error.message.slice(0, 120) : 'row_failed',
           },
         });
+      }
+    }
+
+    // Batch-sync current price observations via shared BatchRunner for PENDING job items.
+    if (this.batchRunner) {
+      const pendingItems = await this.prisma.jobItem.findMany({
+        where: { jobId: claimedJob.id, status: JobItemStatus.PENDING, productId: { not: null } },
+      });
+      const pendingProductIds = [...new Set(pendingItems.map((p) => p.productId!))];
+      if (pendingProductIds.length > 0) {
+        const source = await this.prisma.dataSource.findUnique({
+          where: { code: this.provider.code },
+        });
+        if (source) {
+          const unitsToRun: string[] = [];
+          await this.prisma.$transaction(async (tx) => {
+            for (const productId of pendingProductIds) {
+              const reserved = await this.batchRunner!.reserveFetchUnit(tx, {
+                sourceId: source.id,
+                productId,
+                mode: FetchMode.CACHE_OK,
+                dueAt: this.clock.now(),
+              });
+              if (!reserved.reused) unitsToRun.push(reserved.unitId);
+              await tx.jobItem.updateMany({
+                where: { jobId: claimedJob.id, productId, status: JobItemStatus.PENDING },
+                data: { unitId: reserved.unitId },
+              });
+            }
+          });
+          if (unitsToRun.length > 0) {
+            await this.batchRunner
+              .runQueuedUnits(unitsToRun, { skipDemandCheck: true })
+              .catch(() => undefined);
+          }
+          await this.batchRunner.reconcileJob(claimedJob.id);
+        }
       }
     }
 
@@ -973,22 +1001,32 @@ export class ImportService {
       }
     }
 
+    // Recompute final totals from persisted job items (preserving totalRows & uniqueProducts).
+    const finalItems = await this.prisma.jobItem.findMany({ where: { jobId: claimedJob.id } });
+    const finalSucceeded = finalItems.filter((i) => i.status === JobItemStatus.SUCCEEDED).length;
+    const finalFailed = finalItems.filter(
+      (i) => i.status === JobItemStatus.FAILED || i.status === JobItemStatus.UNRESOLVED,
+    ).length;
+    const finalSkipped = finalItems.filter((i) => i.status === JobItemStatus.SKIPPED).length;
+    const finalPending = finalItems.filter(
+      (i) => i.status === JobItemStatus.PENDING || i.status === JobItemStatus.RUNNING,
+    ).length;
     const totalRows = selectedRows.length;
     const finalState: JobState =
-      failedCount === totalRows
+      finalFailed === totalRows
         ? JobState.FAILED
-        : failedCount > 0 || pendingCount > 0
+        : finalFailed > 0 || finalPending > 0
           ? JobState.PARTIAL
           : JobState.SUCCEEDED;
 
     const finalTotals = {
       totalRows,
       uniqueProducts: uniqueExternalIdsForHistory.size,
-      completed: succeededCount + failedCount + skippedCount,
-      succeeded: succeededCount,
-      pending: pendingCount,
-      failed: failedCount,
-      skipped: skippedCount,
+      completed: finalSucceeded + finalFailed + finalSkipped,
+      succeeded: finalSucceeded,
+      pending: finalPending,
+      failed: finalFailed,
+      skipped: finalSkipped,
     };
 
     const updatedJob = await this.prisma.job.update({

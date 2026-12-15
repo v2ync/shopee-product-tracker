@@ -58,6 +58,10 @@ describe('daily price history, chunking, and restart persistence', () => {
 
   beforeEach(async () => {
     mockHistoryHandler.mockReset();
+    await prisma.priceCheck.deleteMany();
+    await prisma.priceSeries.updateMany({ data: { latestValidPointId: null } });
+    await prisma.priceHistory.deleteMany();
+    await prisma.fetchUnit.deleteMany();
     await prisma.watchItem.deleteMany();
     await prisma.dailyPrice.deleteMany();
     await prisma.priceSeries.deleteMany();
@@ -237,5 +241,78 @@ describe('daily price history, chunking, and restart persistence', () => {
       .get(`/api/v1/products/${productB.id}`)
       .expect(200);
     expect(productDetail.body.data.externalId).toBe('5000020');
+  });
+
+  it('returns observed resolution separately from daily and computes duration-weighted average', async () => {
+    const resolved = await catalogService.resolveSubject({
+      input: 'https://shopee.vn/product/38003654/1589295236',
+    });
+    if (!resolved.resolved) throw new Error('Expected resolved');
+
+    const series = await catalogService.ensureSeries(resolved.subject.id, 'ADDLIVETAG');
+    const h = (hour: number) => new Date(`2026-12-15T${String(hour).padStart(2, '0')}:00:00.000Z`);
+
+    // Same day daily price (450k) must stay completely separate from observed stats!
+    await historyService.persistDailyPointsForItem(
+      '1589295236',
+      [{ date: '2026-12-15', priceVnd: '450000', currency: 'VND', recordedTimeRaw: null }],
+      h(14),
+    );
+
+    // Observed points: 08-10h 500k (2h), 10-12h 400k (2h), 12-14h 600k (2h), lastSuccessAt = 14h -> avg = 500k!
+    await prisma.priceHistory.createMany({
+      data: [
+        {
+          seriesId: series.id,
+          seq: 1n,
+          priceVnd: 500_000n,
+          receivedAt: h(8),
+          provenance: 'API',
+          quality: 'UNVERIFIED',
+          sampleKey: 'obs-test-1',
+        },
+        {
+          seriesId: series.id,
+          seq: 2n,
+          priceVnd: 400_000n,
+          receivedAt: h(10),
+          provenance: 'API',
+          quality: 'UNVERIFIED',
+          sampleKey: 'obs-test-2',
+        },
+        {
+          seriesId: series.id,
+          seq: 3n,
+          priceVnd: 600_000n,
+          receivedAt: h(12),
+          provenance: 'API',
+          quality: 'UNVERIFIED',
+          sampleKey: 'obs-test-3',
+        },
+      ],
+    });
+    await prisma.priceSeries.update({
+      where: { id: series.id },
+      data: { lastSuccessAt: h(14), lastCheckAt: h(14) },
+    });
+
+    const obsRes = await request(app.getHttpServer())
+      .get(`/api/v1/products/${resolved.product.id}/history`)
+      .query({
+        subjectId: resolved.subject.id,
+        resolution: 'observed',
+        from: '2026-12-15',
+        to: '2026-12-15',
+      })
+      .expect(200);
+
+    expect(obsRes.body.data.resolution).toBe('observed');
+    expect(obsRes.body.data.points).toHaveLength(3);
+    expect(obsRes.body.data.stats).toMatchObject({
+      minVnd: '400000',
+      maxVnd: '600000',
+      avgVnd: '500000',
+      pointCount: 3,
+    });
   });
 });

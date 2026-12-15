@@ -1,29 +1,35 @@
 import {
   BadRequestException,
   ConflictException,
+  forwardRef,
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
+  FetchMode,
   JobItemStatus,
   JobKind,
   JobState,
+  PriceQuality,
   Prisma,
   TrackingPriority,
   WatchLifecycle,
   WatchMatchState,
 } from '@prisma/client';
-import { normalizeLabel } from './watchlist-helpers';
 import { CLOCK, type Clock } from '../../common/clock';
 import { hashIdempotencyKey, hashPayload } from '../../common/idempotency';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { parsePositiveVnd } from '../../providers/addlivetag/mapper';
+import { isFreshProofValid } from '../pricing/quality';
 import { CatalogService } from '../products/catalog.service';
+import { BatchRunner } from '../tracking/batch-runner';
 import type { Actor } from '../users/actor.interface';
 import { CollectionsService } from './collections.service';
 import { LifecycleService } from './lifecycle.service';
 import { TagsService } from './tags.service';
+import { normalizeLabel } from './watchlist-helpers';
 
 const RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -91,6 +97,12 @@ const WATCH_ITEM_INCLUDE = {
       priceSeries: {
         include: {
           source: true,
+          latestValidPoint: true,
+          priceHistory: {
+            where: { quality: { notIn: [PriceQuality.SUSPECT, PriceQuality.REJECTED] } },
+            orderBy: [{ receivedAt: 'desc' as const }, { seq: 'desc' as const }],
+            take: 2,
+          },
           dailyPrices: { orderBy: { priceDate: 'desc' as const }, take: 1 },
         },
       },
@@ -128,6 +140,7 @@ export class WatchItemsService {
     private readonly tagsService: TagsService,
     private readonly lifecycleService: LifecycleService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Optional() @Inject(forwardRef(() => BatchRunner)) private readonly batchRunner?: BatchRunner,
   ) {}
 
   async addItem(
@@ -396,10 +409,25 @@ export class WatchItemsService {
       });
     });
 
+    // Fetch initial price observation via shared BatchRunner outside DB transaction if none yet.
+    let finalRow = saved;
+    const primarySeries = saved.subject.priceSeries.find(
+      (ps) => ps.source.code === 'ADDLIVETAG' && ps.priceKind === 'BASE' && ps.currency === 'VND',
+    );
+    if (this.batchRunner && !primarySeries?.latestValidPointId) {
+      await this.batchRunner
+        .runSingleProductSync(saved.productId, FetchMode.CACHE_OK)
+        .catch(() => undefined);
+      finalRow = await this.prisma.watchItem.findUniqueOrThrow({
+        where: { id: saved.id },
+        include: WATCH_ITEM_INCLUDE,
+      });
+    }
+
     return {
       kind: 'watch_item',
       statusCode: 201,
-      item: this.serializeItem(saved),
+      item: this.serializeItem(finalRow),
     };
   }
 
@@ -424,6 +452,22 @@ export class WatchItemsService {
 
     const orderBy = this.buildOrderBy(query.sort);
 
+    if (query.view) {
+      // Dynamic views filter in-memory over the actor's scoped rows without duplicating records.
+      const allRows = await this.prisma.watchItem.findMany({
+        where,
+        include: WATCH_ITEM_INCLUDE,
+        orderBy,
+      });
+      const now = this.clock.now();
+      const filtered = allRows.filter((row) => this.matchesDynamicView(row, query.view!, now));
+      const paged = filtered.slice((page - 1) * limit, page * limit);
+      return {
+        data: paged.map((row) => this.serializeItem(row)),
+        meta: { page, limit, total: filtered.length },
+      };
+    }
+
     const [rows, total] = await Promise.all([
       this.prisma.watchItem.findMany({
         where,
@@ -439,6 +483,47 @@ export class WatchItemsService {
       data: rows.map((row) => this.serializeItem(row)),
       meta: { page, limit, total },
     };
+  }
+
+  private matchesDynamicView(
+    row: WatchItemWithRelations,
+    view: 'PRICE_DROP' | 'TARGET_REACHED',
+    now: Date,
+  ): boolean {
+    // Unresolved SKU items NEVER qualify for PRICE_DROP or TARGET_REACHED!
+    if (row.matchState === WatchMatchState.UNRESOLVED) {
+      return false;
+    }
+
+    const primarySeries = row.subject.priceSeries.find(
+      (ps) => ps.source.code === 'ADDLIVETAG' && ps.priceKind === 'BASE' && ps.currency === 'VND',
+    );
+    if (!primarySeries) return false;
+
+    if (view === 'PRICE_DROP') {
+      // Compare the two most recent valid points in the SAME continuous segment (latest.afterGap === false).
+      const validPoints = primarySeries.priceHistory;
+      if (validPoints.length < 2) return false;
+      const [latest, previous] = validPoints;
+      if (!latest || !previous) return false;
+      if (latest.afterGap) return false;
+      return latest.priceVnd < previous.priceVnd;
+    }
+
+    // TARGET_REACHED: requires targetVnd, current valid price <= targetVnd, AND fresh eligible proof!
+    if (row.targetVnd === null) return false;
+    const latestValid = primarySeries.latestValidPoint;
+    if (!latestValid) return false;
+
+    const freshProof = isFreshProofValid(
+      latestValid.priceVnd,
+      primarySeries.lastFreshAt,
+      primarySeries.lastFreshPriceVnd,
+      now,
+    );
+    if (!freshProof) return false;
+
+    return latestValid.priceVnd <= row.targetVnd;
   }
 
   async getItem(actor: Actor, id: string) {
@@ -624,12 +709,25 @@ export class WatchItemsService {
     const primarySeries = row.subject.priceSeries.find(
       (ps) => ps.source.code === 'ADDLIVETAG' && ps.priceKind === 'BASE' && ps.currency === 'VND',
     );
+    const latestValid = primarySeries?.latestValidPoint ?? null;
     const latestDaily = primarySeries?.dailyPrices[0] ?? null;
     const referencePrice =
+      latestValid?.priceVnd.toString() ??
       primarySeries?.lastFreshPriceVnd?.toString() ??
       (latestDaily ? latestDaily.priceVnd.toString() : null);
 
     const isUnresolved = row.matchState === WatchMatchState.UNRESOLVED;
+    const now = this.clock.now();
+    const freshEligible =
+      !isUnresolved &&
+      latestValid !== null &&
+      primarySeries !== undefined &&
+      isFreshProofValid(
+        latestValid.priceVnd,
+        primarySeries.lastFreshAt,
+        primarySeries.lastFreshPriceVnd,
+        now,
+      );
 
     return {
       id: row.id,
@@ -664,10 +762,11 @@ export class WatchItemsService {
             scope: row.subject.kind,
             priceVnd: referencePrice,
             source: primarySeries?.source.code ?? 'ADDLIVETAG',
-            freshness: 'UNKNOWN',
+            provenance: latestValid?.provenance.toLowerCase() ?? 'unknown',
+            freshness: latestValid?.sourceAt ? 'FRESH' : 'UNKNOWN',
           }
         : null,
-      alertEligible: !isUnresolved && referencePrice !== null,
+      alertEligible: freshEligible,
       reason: isUnresolved ? 'VARIANT_PRICE_UNAVAILABLE' : null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
