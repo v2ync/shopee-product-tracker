@@ -402,7 +402,11 @@ describe('manual refresh deduplication, cooldown boundaries, observations, and d
       .expect(201);
     const productId = addRes.body.data.productId as string;
 
-    // Simulate an in-flight provider call so single-product refresh and collection refresh overlap!
+    // Simulate an in-flight provider call so single-product refresh and collection refresh overlap deterministically!
+    let signalProviderEntered!: () => void;
+    const providerEntered = new Promise<void>((resolve) => {
+      signalProviderEntered = resolve;
+    });
     let releaseProvider!: () => void;
     const providerGate = new Promise<void>((resolve) => {
       releaseProvider = resolve;
@@ -410,6 +414,7 @@ describe('manual refresh deduplication, cooldown boundaries, observations, and d
 
     getPricesMock.mockClear();
     getPricesMock.mockImplementationOnce(async (ids) => {
+      signalProviderEntered();
       await providerGate;
       return {
         items: ids.map((id) => makeApiQuote(id, '195000', currentNow)),
@@ -419,23 +424,23 @@ describe('manual refresh deduplication, cooldown boundaries, observations, and d
       };
     });
 
-    const singleReq = request(app.getHttpServer())
+    const singlePromise = request(app.getHttpServer())
       .post('/api/v1/refreshes')
       .set('Idempotency-Key', 'overlap-single')
-      .send({ scope: 'PRODUCT', scopeId: productId });
+      .send({ scope: 'PRODUCT', scopeId: productId })
+      .then((res) => res);
 
-    // Wait briefly for the first request to reserve & enter RUNNING state, then fire collection refresh!
-    await new Promise((r) => setTimeout(r, 40));
+    // Wait deterministically until the first request has claimed the unit and entered the provider call!
+    await providerEntered;
 
-    const collectionReq = request(app.getHttpServer())
+    const collectionRes = await request(app.getHttpServer())
       .post('/api/v1/refreshes')
       .set('Idempotency-Key', 'overlap-collection')
       .send({ scope: 'COLLECTION', scopeId: colId });
 
-    await new Promise((r) => setTimeout(r, 40));
     releaseProvider();
+    const singleRes = await singlePromise;
 
-    const [singleRes, collectionRes] = await Promise.all([singleReq, collectionReq]);
     expect(singleRes.status).toBe(202);
     expect(collectionRes.status).toBe(202);
     // Both jobs shared the exact same active fetch unit -> provider called ONLY ONCE!

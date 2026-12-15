@@ -112,54 +112,54 @@ export class BatchRunner implements OnModuleInit {
     },
   ): Promise<ReserveUnitResult> {
     const activeKey = `${params.sourceId}:${params.productId}:${FetchOperation.PRICE_CHECK}`;
-    const existing = await tx.fetchUnit.findFirst({
+
+    // Atomic conflict-free insert matching partial unique index fetch_units_active_key_live_idx
+    // so concurrent transactions NEVER abort PostgreSQL transaction state with P2002/25P02.
+    const inserted = await tx.$queryRaw<Array<{ id: string }>>`
+      INSERT INTO fetch_units (
+        id, source_id, product_id, operation, active_key, state, claim_version, attempts, due_at, mode, created_at, updated_at
+      )
+      VALUES (
+        gen_random_uuid(),
+        ${params.sourceId}::uuid,
+        ${params.productId}::uuid,
+        ${FetchOperation.PRICE_CHECK}::"FetchOperation",
+        ${activeKey},
+        ${FetchUnitState.QUEUED}::"FetchUnitState",
+        0,
+        0,
+        ${params.dueAt},
+        ${params.mode}::"FetchMode",
+        NOW(),
+        NOW()
+      )
+      ON CONFLICT (active_key) WHERE state IN ('QUEUED', 'RUNNING', 'RETRY_WAIT') DO NOTHING
+      RETURNING id
+    `;
+
+    if (inserted.length > 0 && inserted[0]) {
+      return { unitId: inserted[0].id, productId: params.productId, reused: false };
+    }
+
+    const existing = await tx.fetchUnit.findFirstOrThrow({
       where: {
         activeKey,
         state: { in: [FetchUnitState.QUEUED, FetchUnitState.RUNNING, FetchUnitState.RETRY_WAIT] },
       },
     });
 
-    if (existing) {
-      if (
-        params.mode === FetchMode.FORCE_REFRESH &&
-        existing.mode === FetchMode.CACHE_OK &&
-        existing.state === FetchUnitState.QUEUED
-      ) {
-        await tx.fetchUnit.update({
-          where: { id: existing.id },
-          data: { mode: FetchMode.FORCE_REFRESH },
-        });
-      }
-      return { unitId: existing.id, productId: params.productId, reused: true };
+    if (
+      params.mode === FetchMode.FORCE_REFRESH &&
+      existing.mode === FetchMode.CACHE_OK &&
+      existing.state === FetchUnitState.QUEUED
+    ) {
+      await tx.fetchUnit.update({
+        where: { id: existing.id },
+        data: { mode: FetchMode.FORCE_REFRESH },
+      });
     }
 
-    try {
-      const created = await tx.fetchUnit.create({
-        data: {
-          sourceId: params.sourceId,
-          productId: params.productId,
-          operation: FetchOperation.PRICE_CHECK,
-          activeKey,
-          state: FetchUnitState.QUEUED,
-          dueAt: params.dueAt,
-          mode: params.mode,
-        },
-      });
-      return { unitId: created.id, productId: params.productId, reused: false };
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        const concurrent = await tx.fetchUnit.findFirstOrThrow({
-          where: {
-            activeKey,
-            state: {
-              in: [FetchUnitState.QUEUED, FetchUnitState.RUNNING, FetchUnitState.RETRY_WAIT],
-            },
-          },
-        });
-        return { unitId: concurrent.id, productId: params.productId, reused: true };
-      }
-      throw error;
-    }
+    return { unitId: existing.id, productId: params.productId, reused: true };
   }
 
   async runQueuedUnits(
