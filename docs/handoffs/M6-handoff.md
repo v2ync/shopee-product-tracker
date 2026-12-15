@@ -1,7 +1,7 @@
 # M6 · Ghi nhận giá và Refresh
 
 - Ngày và người thực hiện — 15/12/2026, Antigravity
-- Trạng thái — chờ duyệt (điểm dừng review cuối Giai đoạn II trước khi chốt 2.4.3 và sang M7)
+- Trạng thái — đã duyệt (người dùng duyệt Giai đoạn II và chốt chính thức 2.4.3 ngày 15/12/2026)
 - Nhánh, commit mã nguồn đã kiểm thử, base — nhánh `feat/phase2-core`, commit `7fe7ded` (bổ sung giữ khóa nguyên tử `ON CONFLICT DO NOTHING` cho `fetch_units` trên `8382b6d`), base `main` (`3da6f36`, tag `v0.1.0`)
 - Phạm vi và tiêu chí — M6 ([kế hoạch II](../plans/02-core.md)); F06 (hoàn thiện phần observed), F07, F10 (phần chất lượng/cách ly điểm SUSPECT); quyết định 2.3.3, 2.4.4, 2.6.2 (nền tảng), 2.8.4, 2.8.6, 2.9.5, 2.9.6. **Không** triển khai chính sách mượn quota 2.4.3, scheduler pg-boss (M7) hay cảnh báo/SSE (M9).
 - Kết quả người dùng có thể thử — Chạy `npm run db:up`, `npm run db:test:prepare`, `npm run verify`. Để tự demo trên Swagger (`http://127.0.0.1:3000/docs`, `PROVIDER_MODE=fixture`): áp `npm run db:migrate` và `npm run db:seed` lên DB dev (`127.0.0.1:5434/shopee_dev`), chạy `npm run dev:backend`, sau đó thử lần lượt:
@@ -47,4 +47,4 @@
   1. Review nhánh `feat/phase2-core` (các commit tính năng `da4333a`, `cc44034`, `1e00270`, `8382b6d`, `7fe7ded` cùng các handoff M3–M6) và chạy thử `npm run db:test:prepare`, `npm run verify` + demo Swagger.
   2. Chốt quyết định **2.4.3** để ghi vào `docs/DECISIONS.md`.
   3. Xác nhận duyệt merge `feat/phase2-core` vào `main`. Sau khi merge và chạy lại `npm run verify` trên `main`, đề xuất push `main` lên repo GitHub private và gắn tag mốc ổn định tiếp theo (`v0.2.0`) — chỉ thực hiện push/tag khi người dùng yêu cầu riêng.
-- Quyền và kết quả thực — Chưa duyệt merge; chưa yêu cầu push; mọi commit Giai đoạn II hiện chỉ nằm cục bộ trên nhánh `feat/phase2-core`.
+- Quyền và kết quả thực — Đã được người dùng duyệt chốt mục 2.4.3 (Phương án 2 · vùng đệm cứng 5 lượt, 20% manual, LOW starvation 12 giờ, cửa sổ cố định theo `reset_at`/60s), duyệt merge `feat/phase2-core` vào `main`, và yêu cầu push `main` kèm tag `v0.2.0` sau khi chạy lại `npm run verify` trên `main`.
