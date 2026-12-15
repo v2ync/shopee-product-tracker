@@ -4,7 +4,7 @@ Backend cá nhân (Phase 2) theo dõi biến động giá sản phẩm Shopee t�
 
 ## Trạng thái hiện tại
 
-- **15/12/2026** — **Giai đoạn I (M0–M2)** đã duyệt, merge vào `main` (`v0.1.0`). **Giai đoạn II (M3–M6)** đã hoàn thành cục bộ trên nhánh `feat/phase2-core` (14/14 file test, 43/43 tests passed) và đang chờ review + chốt quyết định **2.4.3** trước khi merge và sang M7.
+- **15/12/2026** — **Giai đoạn I (M0–M2, `v0.1.0`)** và **Giai đoạn II (M3–M6, `v0.2.0`)** đã duyệt, merge vào `main` và chốt đủ 38/38 quyết định (gồm mục 2.4.3). Sẵn sàng triển khai **Giai đoạn III (M7–M9)** khi được giao.
 - Phase 1 tạm dừng (các tệp thử nghiệm ở `experiments/`, `Phase1Docs/`, `handoff.md` chỉ lưu cục bộ và bị loại khỏi Git).
 - Xem tiến độ chi tiết tại [docs/PROGRESS.md](docs/PROGRESS.md).
 
