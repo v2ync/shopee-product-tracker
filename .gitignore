@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+/experiments/
+/graphify-out/
+/handoff.md
